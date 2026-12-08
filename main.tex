@@ -1,0 +1,120 @@
+\pdfoutput=1
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\title{\textbf{An Exact Rational Counterexample ($n = 8$) and Lean~4 Formalization Audit Refuting Arthanari's Pedigree Polytope Membership Theorem}}
+\author{Serhat Tuna Atalay \\ \small Independent Researcher}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We refute the main polyhedral characterization theorem of T.~S.~Arthanari in both \emph{arXiv:2606.03194} (Theorem~6.10 / Problem~6.2, June~2026) and its follow-up \emph{arXiv:2610.15914} (Theorem~4.9 / Problem~B.1, October~2026), which claim that for $X \in P_{\mathrm{MI}}(n)$ with $X/(n-1) \in \mathrm{conv}(P_{n-1})$, membership $X \in \mathrm{conv}(P_n)$ is equivalent to the multicommodity flow linear program $\mathrm{MCF}(n-1)$ achieving $z^* = z_{\max}$.
+
+We exhibit an explicit $17$-coordinate rational vector $X \in \mathbb{Q}^{\tau_8}$ ($n = 8$, all denominators $\le 32$) satisfying all five properties in exact rational arithmetic:
+(i)~$X \in P_{\mathrm{MI}}(8)$;
+(ii)~$X/7 \in \mathrm{conv}(P_7)$ (via an explicit $7$-pedigree convex combination);
+(iii)~$X \notin \mathrm{conv}(P_8)$, proved by a three-line separating inequality $f(P) \le 1$ for all $2{,}520$ valid $8$-pedigrees while $f(X) = 39/32 > 1$;
+(iv)~all Forbidden Arc Transportation stages $F_4, F_5, F_6, F_7$ are feasible with \emph{zero} rigid arcs and \emph{zero} dummy arcs ($R_4 = R_5 = R_6 = R_7 = \emptyset$, eliminating any shrunk-node ambiguity); and
+(v)~$\mathrm{MCF}(7)$ (Problem~6.2 of~\cite{Arthanari26a} / Problem~B.1 of~\cite{Arthanari26b}) is feasible with exact optimal value $z^* = 1 = z_{\max}$.
+
+In addition, while the June~2026 community audit (GitHub Issue~\#1) identified the trivial \texttt{True}/opaque-axiom chain in \texttt{N\_PEqualsNP.lean}, we audit the updated November~2026 Lean~4 repository (\texttt{TiruArt/Pedigree-Polytopes-Lean4}, commit \texttt{c50be42}, accompanying \emph{arXiv:2610.15914}) and document two previously unreported structural defects that remain unfixed: \texttt{MCFFeasible} hard-codes \texttt{X s.src = 1} and \texttt{X s.arc\_head = 1} (excluding all fractional points at layers $k$ and $k+1$), and \texttt{LayeredNetwork.arc\_valid} imposes an overly restrictive generator condition violated even by fractional points in $\mathrm{conv}(P_n)$. A standalone zero-dependency Python~3 exact rational verifier (\texttt{anc/verify.py}) certifies every claim.
+\end{abstract}
+
+\section{The Exact Rational Counterexample at $n = 8$}
+
+Following~\cite{Arthanari26a,Arthanari26b}, let $\Delta_k = \{(i,j,k) : 1 \le i < j < k\}$ and $P_n$ be the set of characteristic vectors of valid $n$-pedigrees ($|P_8| = 7!/2 = 2{,}520$). Define $X \in \mathbb{Q}^{\tau_8}$ with $17$ nonzero coordinates (all other entries zero):
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Layer $k$ & Nonzero coordinates $(i,j,k) : X(i,j,k)$ & Layer sum \\
+\midrule
+Layer 4 & $(1,2,4):\frac{7}{16}$,\quad $(1,3,4):\frac{1}{16}$,\quad $(2,3,4):\frac{1}{2}$ & $1$ \\
+Layer 5 & $(1,3,5):\frac{25}{32}$,\quad $(2,3,5):\frac{1}{32}$,\quad $(2,4,5):\frac{1}{8}$,\quad $(3,4,5):\frac{1}{16}$ & $1$ \\
+Layer 6 & $(1,2,6):\frac{1}{2}$,\quad $(1,3,6):\frac{3}{32}$,\quad $(2,3,6):\frac{13}{32}$ & $1$ \\
+Layer 7 & $(1,6,7):\frac{15}{32}$,\quad $(2,6,7):\frac{1}{16}$,\quad $(3,4,7):\frac{1}{16}$,\quad $(3,6,7):\frac{13}{32}$ & $1$ \\
+Layer 8 & $(1,4,8):\frac{7}{16}$,\quad $(3,7,8):\frac{13}{32}$,\quad $(6,7,8):\frac{5}{32}$ & $1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{theorem}[Refutation of~\cite{Arthanari26a}, Theorem~6.10 and~\cite{Arthanari26b}, Theorem~4.9]\label{thm:main}
+The vector $X$ above satisfies:
+\begin{enumerate}
+    \item $X \in P_{\mathrm{MI}}(8)$ (all MI-relaxation constraints~(1)--(3) hold in exact rational arithmetic).
+    \item $X/7 \in \mathrm{conv}(P_7)$, witnessed by the explicit convex combination of $7$ valid $7$-pedigrees:
+    \begin{align*}
+        \tfrac{9}{32} &: \bigl((1,2,4),(1,3,5),(2,3,6),(3,6,7)\bigr), &
+        \tfrac{1}{32} &: \bigl((1,2,4),(2,3,5),(1,3,6),(1,6,7)\bigr), \\
+        \tfrac{1}{16} &: \bigl((1,2,4),(2,4,5),(1,3,6),(3,6,7)\bigr), &
+        \tfrac{1}{16} &: \bigl((1,2,4),(2,4,5),(2,3,6),(3,6,7)\bigr), \\
+        \tfrac{1}{16} &: \bigl((1,3,4),(3,4,5),(2,3,6),(2,6,7)\bigr), &
+        \tfrac{7}{16} &: \bigl((2,3,4),(1,3,5),(1,2,6),(1,6,7)\bigr), \\
+        \tfrac{1}{16} &: \bigl((2,3,4),(1,3,5),(1,2,6),(3,4,7)\bigr).
+    \end{align*}
+    \item $X \notin \mathrm{conv}(P_8)$.
+    \item Every FAT stage $F_4, F_5, F_6, F_7$ is feasible with zero rigid arcs and zero dummy arcs ($R_4 = R_5 = R_6 = R_7 = \emptyset$; identical under both Definition~4.2 generator cascade and strict reachability cascade), with arc counts $8, 10, 8, 9$ respectively.
+    \item The multicommodity flow LP $\mathrm{MCF}(7)$ (Problem~6.2 of~\cite{Arthanari26a} / Problem~B.1 of~\cite{Arthanari26b}) is feasible with exact optimal objective $z^* = 1 = z_{\max}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof of (3) --- Separating Inequality]
+For any $x \in \mathbb{R}^{\tau_8}$, define the linear functional
+\[
+    f(x) := x(1,4,8) + x(3,7,8) + x(1,2,6) - x(1,3,4) - \sum_{\substack{t \in \Delta_7 \setminus \{(3,6,7)\} \\ 3 \in t}} x(t).
+\]
+We claim that $f(P) \le 1$ for every valid $8$-pedigree $P \in P_8$. Since $(1,4,8)$ and $(3,7,8)$ lie in the same layer $\Delta_8$, $x(1,4,8) + x(3,7,8) \le 1$. Thus $f(P) \le 1$ trivially unless $x(1,2,6) = 1$ and one of $x(1,4,8), x(3,7,8)$ equals $1$:
+\begin{itemize}
+    \item If $x(1,4,8) = 1$ and $x(1,2,6) = 1$: the generator of $(1,4,8)$ lies in $\Delta_4$ and must contain $1$, so either $(1,2,4)$ or $(1,3,4)$ is in $P$. Because $(1,2,6) \in P$ forbids reusing common edge $(1,2)$, $(1,2,4) \notin P$, forcing $x(1,3,4) = 1$ and $f(P) \le 1 + 1 - 1 = 1$.
+    \item If $x(3,7,8) = 1$ and $x(1,2,6) = 1$: the generator of $(3,7,8)$ lies in $\Delta_7$ and must contain $3$. However, $(3,6,7)$ has generators in $\Delta_6$ containing $3$, whereas layer $6$ of $P$ is $(1,2,6)$ (which does not contain $3$). Hence $(3,6,7) \notin P$, forcing some $t \in \Delta_7 \setminus \{(3,6,7)\}$ with $3 \in t$ to lie in $P$, so $f(P) \le 1 + 1 - 1 = 1$.
+\end{itemize}
+For our vector $X$, however,
+\[
+    f(X) = \frac{7}{16} + \frac{13}{32} + \frac{1}{2} - \frac{1}{16} - \frac{1}{16} = \frac{39}{32} = 1.21875 > 1.
+\]
+Hence $X \notin \mathrm{conv}(P_8)$. Properties~(1), (2), (4), and~(5) are certified in exact rational arithmetic (and Property~(3) exhaustively over all $2{,}520$ valid $8$-pedigrees) by \texttt{anc/verify.py}.
+\end{proof}
+
+\section{Root Cause of the Mathematical Error and Subtlety on Lemma~4.4}
+
+The sufficiency argument in~\cite[Lemma~6.4, Remark~6.6, Lemma~6.7]{Arthanari26a} and~\cite[Lemma~4.4, Lemma~4.6]{Arthanari26b} breaks at $n = 8$ ($k = 7$) for two distinct reasons:
+\begin{enumerate}
+    \item \textbf{Failure of Lemma~4.4 / Lemma~6.4 ($\frac{1}{v^s}Y^s \in P_{\mathrm{MI}}(k)$):} Problem~6.2 / Problem~B.1 enforces only flow conservation between consecutive layers in $N_{\ell-1}(s)$ and node/arc capacities. For $s = (u_7, v_8) \in S_7$, deletion rules~(a)--(g) delete conflicts with $u_7$ and $v_8$, but nothing prevents flow of commodity $s$ from using an edge $(1,2)$ or $(2,3)$ at layer~$4$ and reusing the same edge at layer~$6$. Indeed, in our exact optimal $\mathrm{MCF}(7)$ solution ($z^* = 1$), three active commodities directly violate $P_{\mathrm{MI}}(7)$ (reaching base-edge loads $9/5$, $3/2$, and $20/11 > 1$).
+    \item \textbf{Failure of Lemma~4.6 / Remark~6.6 (induction at layer $l = 6$):} Even if one hypothetically patched Problem~B.1 by explicitly appending the missing per-commodity constraints $\frac{1}{v^s}Y^s \in P_{\mathrm{MI}}(l)$ (note: on this specific $X$, adding those extra constraints reduces $z^*$ from $1$ to $25/32$), the inductive step of Lemma~4.6 still fails: it asserts that commodity $s \in S_7$ passes through a \emph{unique} node at intermediate layer $l = 6$ so as to invoke the Packability Corollary (Theorem~2.3). For $k = 7$, uniqueness holds only at $l = 7$, not at $l = 6$.
+\end{enumerate}
+
+\section{Lean~4 Formalization Audit (Post-November~2026 \texttt{main}, Commit \texttt{c50be42})}
+
+In June~2026, GitHub Issue~\#1 on \texttt{TiruArt/Pedigree-Polytopes-Lean4} showed that \texttt{N\_PEqualsNP.lean} defined \texttt{P\_equals\_NP := True} (subsequently replaced by opaque \texttt{axiom} declarations in commit \texttt{337e828}). In response, \emph{arXiv:2610.15914} (October~2026) and commit \texttt{c50be42} (November~2, 2026) narrowed the formal claim to the N\&S characterization (\texttt{sufficiency}, \texttt{VN\_imptheorem\_zstar\_eq\_zmax}, and \texttt{VN\_MCF\_assembly}), verified with \texttt{AxiomCheck.lean} reporting only Lean's three standard axioms.
+
+Inspecting commit \texttt{c50be42} reveals why Lean~4 accepted a false mathematical theorem without \texttt{sorry}:
+\begin{enumerate}
+    \item \textbf{Degenerate integer-only assumption in \texttt{MCFFeasible} (\texttt{N\_LayeredNetworkTypes.lean}):}
+    Lines~97 and~197 hard-code the fields
+    \begin{verbatim}
+    src_node_val : ∀ s ∈ commodities, X s.src = 1
+    src_val      : ∀ s ∈ commodities, X s.arc_head = 1
+    \end{verbatim}
+    which force $100\%$ of the weight of $X$ at layers $k$ and $k+1$ onto a single triangle, excluding \emph{every} fractional point! Consequently, \texttt{N\_Sufficiency.lean} (lines~78--80) never sums over commodities at all---it simply picks one arbitrary commodity $s$ and applies \texttt{packability\_corollary} via \texttt{Y\_s\_in\_conv}. Likewise, the November~2026 necessity assembly \texttt{VN\_MCF\_Assembly.lean} (lines~68--73) takes \texttt{hsrc\_val : ... → X u = 1} and \texttt{harc\_val : ... → X v = 1} as external hypotheses.
+    \item \textbf{Overly restrictive \texttt{LayeredNetwork.arc\_valid} (\texttt{N\_LayeredNetworkTypes.lean}, lines~42--43):}
+    \begin{verbatim}
+    arc_valid : ∀ u v : Triple, u ∈ nodes → v ∈ nodes → u.k + 1 = v.k → u ∈ generators v
+    \end{verbatim}
+    This forces \emph{every} pair of active nodes in consecutive layers to stand in a generator relation, which fails even for valid $5$-pedigrees using a base edge at layer~$5$ (e.g.\ $(1,3,4) \to (2,3,5)$ in~\cite[Example~3.1]{Arthanari26b}).
+\end{enumerate}
+
+\begin{thebibliography}{9}
+\bibitem{Arthanari26a} T.~S.~Arthanari, \emph{Lean~4 machine-verified proof of $P = NP$ via the pedigree polytope membership problem}, arXiv:2606.03194v1, June 2, 2026.
+\bibitem{Arthanari26b} T.~S.~Arthanari, \emph{An efficient, Lean~4 verified necessary and sufficient condition for membership in pedigree polytopes}, arXiv:2610.15914v1, October 11, 2026.
+\end{thebibliography}
+
+\end{document}
